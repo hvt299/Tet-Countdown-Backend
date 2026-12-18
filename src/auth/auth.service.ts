@@ -141,24 +141,19 @@ export class AuthService {
                 throw new BadRequestException('Token Google không hợp lệ!');
             }
 
-            const { email, name, picture, sub } = data;
+            const { email, name, picture, sub, email_verified } = data;
 
-            let user = await this.usersService.findByEmail(email);
-
-            if (!user) {
-                const randomPassword = crypto.randomBytes(16).toString('hex') + 'A1@';
-                const username = `google_${sub.substring(0, 8)}`;
-
-                const newUser = await this.usersService.create({
-                    username: username,
-                    email: email,
-                    password: randomPassword,
-                    fullName: name || 'Người dùng Google',
-                    avatar: picture
-                });
-
-                user = await this.usersService.activateUser((newUser as any)._id);
+            if (!email_verified) {
+                throw new UnauthorizedException('Email Google chưa được xác thực!');
             }
+
+            const randomPassword = crypto.randomBytes(16).toString('hex') + 'A1@';
+            const user = await this.usersService.findOrCreateGoogleUser({
+                email,
+                password: randomPassword,
+                fullName: name || 'Người dùng Google',
+                avatar: picture
+            }, `google_${sub.substring(0, 8)}`);
 
             if (!user) throw new BadRequestException('Không thể khởi tạo tài khoản.');
             if (!user.isActive) throw new UnauthorizedException('Tài khoản đã bị khóa.');
